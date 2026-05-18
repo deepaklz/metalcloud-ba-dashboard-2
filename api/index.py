@@ -9,7 +9,6 @@ import warnings
 warnings.filterwarnings('ignore')
 
 # Resolve absolute paths so Vercel serverless function can find data files
-# api/index.py lives one level inside the repo root, so go up one directory
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, 'data-zoho')
 
@@ -345,8 +344,9 @@ def sales_funnel():
     ]
     result = []
     for i, (label, count) in enumerate(steps):
+        # Use stepConversionRate key to match app.js expectations
         conv = round(count / steps[i-1][1] * 100, 1) if i > 0 and steps[i-1][1] > 0 else None
-        result.append({'stage': label, 'count': count, 'conversionFromPrev': conv})
+        result.append({'step': label, 'count': count, 'stepConversionRate': conv or 0})
     total_conv = round(steps[-1][1] / steps[0][1] * 100, 1) if steps[0][1] > 0 else 0
     return jsonify({'steps': result, 'totalConversionRate': total_conv})
 
@@ -371,6 +371,47 @@ def demos_monthly():
     demos = deals_df[deals_df['Demo Done On'].notna()]
     monthly = demos.groupby(demos['Demo Done On'].dt.to_period('M')).size()
     return jsonify([{'month': str(k), 'count': int(v)} for k, v in monthly.tail(18).items()])
+
+# ─── Monthly Demos alias (marketing page) ────────────────────────────────────
+@app.route('/api/monthly-demos')
+def monthly_demos():
+    return demos_monthly()
+
+# ─── Marketing Leads Summary ─────────────────────────────────────────────────
+@app.route('/api/marketing-leads')
+def marketing_leads():
+    deals_df = filter_df(load_deals(), 'Created Time')
+    leads_created = int(len(deals_df))
+    demos_scheduled = int(deals_df['Demo Done On'].notna().sum())
+    sales_closed = int((deals_df['Stage'] == 'Closed Won').sum())
+    total_conv = round(sales_closed / leads_created * 100, 1) if leads_created > 0 else 0
+    return jsonify({
+        'leadsCreated': leads_created,
+        'demosScheduled': demos_scheduled,
+        'salesClosed': sales_closed,
+        'overallConversionRate': total_conv
+    })
+
+# ─── Lead Source Detail (marketing page table) ───────────────────────────────
+@app.route('/api/lead-source-detail')
+def lead_source_detail():
+    deals_df = filter_df(load_deals(), 'Created Time')
+    lead_total = deals_df.groupby('Lead Source').size().reset_index(name='leads')
+    lead_demo = deals_df[deals_df['Demo Done On'].notna()].groupby('Lead Source').size().reset_index(name='demos')
+    lead_sales = deals_df[deals_df['Stage'] == 'Closed Won'].groupby('Lead Source').size().reset_index(name='sales')
+    merged = lead_total.merge(lead_demo, on='Lead Source', how='left')
+    merged = merged.merge(lead_sales, on='Lead Source', how='left').fillna(0)
+    merged['demoRate'] = (merged['demos'] / merged['leads'] * 100).round(1)
+    merged['saleRate'] = (merged['sales'] / merged['leads'] * 100).round(1)
+    merged = merged.sort_values('leads', ascending=False).head(10)
+    return jsonify([{
+        'source': str(r['Lead Source']),
+        'leads': int(r['leads']),
+        'demos': int(r['demos']),
+        'demoRate': float(r['demoRate']),
+        'sales': int(r['sales']),
+        'saleRate': float(r['saleRate'])
+    } for _, r in merged.iterrows()])
 
 # ─── Follow-ups ──────────────────────────────────────────────────────────────
 @app.route('/api/follow-ups')
@@ -830,7 +871,6 @@ def index():
 def static_files(path):
     return send_from_directory('.', path)
 
-# Local development only — not used by Vercel serverless runtime
 if __name__ == '__main__':
     print("BOA Dashboard running at http://localhost:5000")
     app.run(debug=True, port=5000)
