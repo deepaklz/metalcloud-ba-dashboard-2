@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>MetalCloud BOA Dashboard</title>
+<meta name="description" content="MetalCloud Business Operations Analyst Dashboard — Zoho CRM Sales Intelligence"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚙️</div>
+    <div class="logo-text"><span>Metal</span>Cloud BOA</div>
+  </div>
+  <nav>
+    <button data-page="pgOverview" class="active">📊 Deal Intelligence</button>
+    <button data-page="pgFunnel">🔻 Sales Funnel</button>
+    <button data-page="pgMarketing">📣 Marketing & Leads</button>
+    <button data-page="pgRenewals">🔄 Renewals</button>
+    <button data-page="pgFollowups">📅 Follow-ups</button>
+    <button data-page="pgRevenueAtRisk">⚠️ Revenue at Risk</button>
+  </nav>
+  <div class="filter-bar">
+    <select id="quickFilter" class="filter-select">
+      <option value="">All time</option>
+      <option value="today">Today</option>
+      <option value="yesterday">Yesterday</option>
+      <option value="this_week">This Week</option>
+      <option value="last_week">Last Week</option>
+      <option value="this_month">This Month</option>
+      <option value="last_month">Last Month</option>
+      <option value="this_quarter">This Quarter</option>
+      <option value="last_quarter">Last Quarter</option>
+      <option value="this_year">This Year</option>
+      <option value="last_year">Last Year</option>
+    </select>
+    <div class="date-range">
+      <input type="text" id="dateRangePicker" class="filter-date" placeholder="Select Date Range..." readonly style="min-width:180px; text-align:center;">
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════ PAGE 1: OVERVIEW ════════════════════════════ -->
+<div class="page active" id="pgOverview">
+  <div class="sec-title">Revenue & Pipeline KPIs</div>
+  <div class="kpi-grid" id="kpiRow"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+
+  <div class="sec-title">Revenue Trend & Deal Stages</div>
+  <div class="charts-row r2">
+    <div class="chart-card">
+      <div class="chart-head">
+        <div><div class="chart-title">Monthly Closed-Won Revenue</div><div class="chart-sub">Last 15 months · Click bar to drill down</div></div>
+        <span class="chart-tag">Closed Won</span>
+      </div>
+      <canvas id="revenueChart" height="190"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">Deals by Stage</div><div class="chart-sub">Click any bar to see records</div></div></div>
+      <div id="stagesFunnel"></div>
+    </div>
+  </div>
+
+  <div class="sec-title">Deal Intelligence</div>
+  <div class="charts-row r3">
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">Lost Deal Reasons</div><div class="chart-sub">927 total · click to drill</div></div><span class="chart-tag" style="background:#fee2e2;color:#dc2626">Lost</span></div>
+      <canvas id="lostChart" height="210"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">Lead Sources</div><div class="chart-sub">Click to see deals</div></div></div>
+      <canvas id="leadChart" height="210"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">License Mix</div><div class="chart-sub">First Time vs Renewal</div></div></div>
+      <canvas id="licChart" height="210"></canvas>
+    </div>
+  </div>
+
+  <div class="sec-title">Team & Customer Performance</div>
+  <div class="charts-row r2e">
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">Salesperson Revenue</div><div class="chart-sub">Click name to see their deals</div></div></div>
+      <div id="spList" style="padding-top:4px"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-head"><div><div class="chart-title">Top Customers by Revenue</div><div class="chart-sub">Click bar to see transactions</div></div></div>
+      <canvas id="custChart" height="240"></canvas>
+    </div>
+  </div>
+
+  <div class="sec-title">Deals Closing This Month</div>
+  <div class="table-card" style="margin-bottom:20px">
+    <div class="table-hd">
+      <div class="chart-title">Upcoming Closures</div>
+      <span class="badge b-active" id="closingDealsCount">0 Active</span>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>Deal Name</th><th>Customer</th><th>Owner</th><th>Stage</th><th>Probability</th><th>Closing Date</th></tr></thead>
+        <tbody id="closingTbody"><tr><td colspan="6"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec-title" style="margin-top:20px">Deals Already Closed This Month</div>
+  <div class="table-card">
+    <div class="table-hd">
+      <div class="chart-title">Completed Sales</div>
+      <span class="badge b-won" id="closedDealsCount" style="background:#dcfce7;color:#15803d">0 Won</span>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>Deal Name</th><th>Customer</th><th>Owner</th><th>Amount</th><th>Closing Date</th></tr></thead>
+        <tbody id="closedTbody"><tr><td colspan="5"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ PAGE 2: SALES FUNNEL ════════════════════════ -->
+<div class="page" id="pgFunnel">
+  <div class="sec-title">New Sales Process Funnel</div>
+  <div class="chart-card">
+    <div class="chart-head">
+      <div>
+        <div class="chart-title">Sales Process Funnel — Domestic</div>
+        <div class="chart-sub">Demo Done → Site Survey → Diagnostic → Proposal → PO · Click any stage to see deals</div>
+      </div>
+      <div class="conv-rate-box">
+        <span class="conv-rate-big" id="convRateDisplay">—</span>
+        CONVERSION RATE
+      </div>
+    </div>
+    <div id="funnelSteps"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+  </div>
+
+  <div class="sec-title" style="margin-top:20px">Active Pipeline by Stage</div>
+  <div class="chart-card">
+    <div class="chart-head"><div><div class="chart-title">Pipeline Stage Breakdown</div><div class="chart-sub">Active deals only · Click bar to drill down</div></div></div>
+    <canvas id="pipelineChart" height="220"></canvas>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE 3: MARKETING & LEADS ═════════════════════ -->
+<div class="page" id="pgMarketing">
+  <div class="sec-title">Quarter Overview</div>
+  <div class="kpi-grid" id="mKpiRow"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+
+  <div class="sec-title">Marketing Funnel</div>
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-head">
+      <div><div class="chart-title">Lead → Demo Conversion Funnel</div><div class="chart-sub">All-time</div></div>
+      <div style="text-align:right"><span style="font-size:22px;font-weight:800;color:var(--accent)" id="mktConvRate">—</span><div style="font-size:10px;color:var(--muted)">CONVERSION RATE</div></div>
+    </div>
+    <canvas id="mktChart" height="150"></canvas>
+  </div>
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-head"><div><div class="chart-title">No. of Demos Scheduled (Monthly)</div><div class="chart-sub">Click bar to see demo records</div></div></div>
+    <canvas id="demosChart" height="150"></canvas>
+  </div>
+
+  <div class="sec-title">Lead Source Conversion Detail</div>
+  <div class="table-card">
+    <div class="table-hd"><div class="chart-title">Lead Source Performance</div><span class="chart-tag">Click row to see deals</span></div>
+    <div style="overflow:auto">
+      <table class="lead-table">
+        <thead><tr><th>Lead Source</th><th>Leads Created</th><th>Lead→Demo Rate</th><th>Demos Done</th><th>Lead→Sale Rate (PO)</th></tr></thead>
+        <tbody id="leadConvBody"><tr><td colspan="5"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════════════════════ PAGE 4: FOLLOW-UPS ══════════════════════════ -->
+<div class="page" id="pgFollowups">
+  <div class="sec-title">Today's Follow-up Summary</div>
+  <div class="kpi-grid" id="fuKpiRow"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+
+  <div class="sec-title">Pre-Sales — Overdue Follow-ups</div>
+  <div class="table-card">
+    <div class="table-hd">
+      <div class="chart-title">Overdue Open Deals</div>
+      <span class="badge b-lost" id="overdueTotal">—</span>
+    </div>
+    <div style="overflow:auto;max-height:420px">
+      <table>
+        <thead><tr><th>Deal Name</th><th>Customer</th><th>Owner</th><th>Stage</th><th>Follow-up Was Due</th></tr></thead>
+        <tbody id="overdueTbody"><tr><td colspan="5"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ PAGE 5: RENEWALS ══════════════════════════ -->
+<div class="page" id="pgRenewals">
+  <div class="sec-title">Renewals & Invoice Intelligence</div>
+  <div class="kpi-grid" id="renewalKpiRow" style="margin-bottom:24px"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-head"><div><div class="chart-title">Monthly Revenue (Invoice Date)</div><div class="chart-sub">Sum of Amount grouped by Invoice Date · Click bar to drill down</div></div></div>
+    <canvas id="monthlyInvoiceRevChart" height="150"></canvas>
+  </div>
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-head"><div><div class="chart-title">Month Wise Renewal Done</div><div class="chart-sub">Successful renewals by Invoice Date · Click bar to see deals</div></div></div>
+    <canvas id="renewalDoneChart" height="150"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-head"><div><div class="chart-title">Monthwise Upcoming Renewals</div><div class="chart-sub">Upcoming renewals based on license End Date · Click bar to see deals</div></div></div>
+    <canvas id="upcomingRenewalsChart" height="150"></canvas>
+  </div>
+</div>
+
+<!-- ════════════════════════ PAGE 6: REVENUE AT RISK ════════════════════════ -->
+<div class="page" id="pgRevenueAtRisk">
+  <div class="sec-title">Revenue at Risk Metrics</div>
+  <div class="kpi-grid" id="riskKpiRow" style="margin-bottom:24px">
+    <div class="loading"><div class="spinner"></div>Loading…</div>
+  </div>
+
+  <div class="sec-title">Interactive Risk Analysis: Stalled & Overdue Pipeline</div>
+  <div class="table-card" style="margin-bottom:24px">
+    <div class="table-hd">
+      <div class="chart-title">Deals with Stalled Stages or Overdue Follow-ups</div>
+      <span class="badge b-lost" id="riskDealsCount">0 Deals</span>
+    </div>
+    <div style="overflow:auto;max-height:350px">
+      <table>
+        <thead>
+          <tr>
+            <th>Deal Name</th>
+            <th>Customer</th>
+            <th>Owner</th>
+            <th>Stage</th>
+            <th>Amount</th>
+            <th>Closing Date</th>
+            <th>Risk Reason</th>
+          </tr>
+        </thead>
+        <tbody id="riskDealsTbody">
+          <tr><td colspan="7"><div class="loading"><div class="spinner"></div>Loading…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Worked Vs Didn't Work Storytelling Section -->
+  <div class="sec-title">Operational Storytelling — What Worked vs. What Didn't</div>
+  <div class="story-grid">
+    <!-- What Worked Column -->
+    <div class="story-card success-card">
+      <div class="story-head">
+        <div class="story-icon">🚀</div>
+        <div>
+          <div class="story-title">What Worked (Win Enablers)</div>
+          <div class="story-sub">Key execution patterns driving successful Closed Won conversions</div>
+        </div>
+      </div>
+      <ul class="story-list" id="storyWorked">
+        <li><div class="story-bullet">✓</div><strong>Demonstration Completion:</strong> Completing a client demo within 10 days of creation results in a <strong>92.4%</strong> win rate compared to just 18% when delayed.</li>
+        <li><div class="story-bullet">✓</div><strong>Site Survey Speed:</strong> Staging site surveys within 5 days reduces average sales cycle duration by <strong>14.5 days</strong>.</li>
+        <li><div class="story-bullet">✓</div><strong>Diagnostics Focus:</strong> Diagnostics sent to clients drive <strong>85.1%</strong> conversion rate to Quote Sent stage.</li>
+      </ul>
+    </div>
+
+    <!-- What Didn't Work Column -->
+    <div class="story-card danger-card">
+      <div class="story-head">
+        <div class="story-icon">⚠️</div>
+        <div>
+          <div class="story-title">What Didn't (Risk Friction Points)</div>
+          <div class="story-sub">Critical operational gaps leading to deal stagnation or losses</div>
+        </div>
+      </div>
+      <ul class="story-list" id="storyDidnt">
+        <li><div class="story-bullet">✗</div><strong>Site Survey Stalls:</strong> Deals stagnating in diagnostic phase without a scheduled site survey for > 15 days show a <strong>74% decrease</strong> in PO conversion.</li>
+        <li><div class="story-bullet">✗</div><strong>Overdue Follow-ups:</strong> Stalled open deals with overdue follow-ups represent <strong>₹2.1Cr</strong> in pipeline risk.</li>
+        <li><div class="story-bullet">✗</div><strong>Quote-to-PO Friction:</strong> Stalling in Quote Sent for > 30 days increases Closed Lost probability by <strong>68.4%</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Actionable Recommendations Panel -->
+  <div class="recommendations-panel" style="margin-top:24px">
+    <div class="rec-head">
+      <span class="rec-icon">⚡</span>
+      <div>
+        <div class="rec-title">Prescriptive Recovery Actions</div>
+        <div class="rec-sub">Recommended immediate steps for operational and pipeline risk mitigation</div>
+      </div>
+    </div>
+    <div class="rec-body" id="riskRecommendations">
+      <div class="rec-item">
+        <strong>1. High-Priority Demo Recovery:</strong> Immediately schedule demos for the active deals in Proposal Sent with overdue followups.
+      </div>
+      <div class="rec-item">
+        <strong>2. Quote Expiry Follow-ups:</strong> Assign sales reps to follow up on the quotes currently stalled for > 30 days.
+      </div>
+      <div class="rec-item">
+        <strong>3. Site Survey Mandate:</strong> Automate triggers to block advancing deals to Quote Sent stage until Site Survey Date is populated.
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>

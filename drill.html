@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Drill-Down | MetalCloud BOA</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:#f8fafc;color:#1e293b;min-height:100vh;}
+header{background:#fff;border-bottom:2px solid #e2e8f0;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.back-btn{display:flex;align-items:center;gap:8px;color:#6366f1;font-weight:600;font-size:13px;cursor:pointer;text-decoration:none;padding:6px 14px;border:1.5px solid #6366f1;border-radius:8px;transition:all .2s;}
+.back-btn:hover{background:#6366f1;color:#fff;}
+h1{font-size:17px;font-weight:700;color:#0f172a;}
+.subtitle{font-size:12px;color:#64748b;margin-top:2px;}
+.badge{background:#ede9fe;color:#6366f1;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;}
+main{padding:24px 32px;}
+.table-wrap{background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:auto;box-shadow:0 1px 8px rgba(0,0,0,0.04);}
+table{width:100%;border-collapse:collapse;min-width:700px;}
+thead tr{background:#f1f5f9;}
+thead th{padding:12px 16px;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.8px;text-align:left;white-space:nowrap;border-bottom:2px solid #e2e8f0;}
+tbody tr{border-bottom:1px solid #f1f5f9;transition:background .12s;}
+tbody tr:hover{background:#f8f5ff;}
+tbody td{padding:11px 16px;font-size:13px;color:#334155;vertical-align:middle;}
+tbody td:first-child{font-weight:500;color:#0f172a;}
+.loading{display:flex;align-items:center;justify-content:center;height:200px;color:#64748b;gap:10px;}
+.spinner{width:22px;height:22px;border:2px solid #e2e8f0;border-top-color:#6366f1;border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.amt{font-weight:600;color:#10b981;}
+.search-row{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.search-input{flex:1;max-width:340px;border:1.5px solid #e2e8f0;border-radius:8px;padding:8px 14px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s;}
+.search-input:focus{border-color:#6366f1;}
+.count-label{font-size:13px;color:#64748b;}
+</style>
+</head>
+<body>
+<header>
+  <a class="back-btn" href="javascript:window.close()">✕ Close</a>
+  <div style="text-align:center;">
+    <h1 id="pageTitle">Loading…</h1>
+    <div class="subtitle" id="pageSubtitle"></div>
+  </div>
+  <span class="badge" id="countBadge">—</span>
+</header>
+<main>
+  <div class="search-row">
+    <input class="search-input" id="searchInput" placeholder="Search…" oninput="filterTable(this.value)"/>
+    <span class="count-label" id="countLabel"></span>
+  </div>
+  <div class="table-wrap" id="tableWrap">
+    <div class="loading"><div class="spinner"></div> Fetching records…</div>
+  </div>
+</main>
+<script>
+const params = new URLSearchParams(location.search);
+const type = params.get('type') || '';
+const value = params.get('value') || '';
+let allRows = [], allCols = [];
+
+document.getElementById('pageTitle').textContent = value ? `${type}: ${value}` : type;
+
+const fmtAmt = v => {
+  if (!v && v !== 0) return '—';
+  const n = parseFloat(v);
+  if (isNaN(n)) return v;
+  if (n >= 1e7) return `₹${(n/1e7).toFixed(2)} Cr`;
+  if (n >= 1e5) return `₹${(n/1e5).toFixed(1)} L`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+};
+const amtCols = new Set(['Amount','outstanding amount','Revenue','totalAmount','Annual Revenue','Outstanding Amount']);
+const isAmtCol = c => amtCols.has(c) || c.toLowerCase().includes('amount') || c.toLowerCase().includes('revenue');
+
+fetch(`/api/drill-down${location.search}`)
+  .then(r=>r.json())
+  .then(data => {
+    allCols = data.columns;
+    allRows = data.rows;
+    document.getElementById('pageTitle').textContent = data.title || `${type}: ${value}`;
+    document.getElementById('pageSubtitle').textContent = `${allRows.length} records`;
+    renderTable(allRows);
+  })
+  .catch(e => {
+    document.getElementById('tableWrap').innerHTML = `<div class="loading" style="color:#ef4444;">⚠️ Error loading data</div>`;
+  });
+
+function renderTable(rows) {
+  document.getElementById('countBadge').textContent = `${rows.length} records`;
+  document.getElementById('countLabel').textContent = `Showing ${rows.length} of ${allRows.length}`;
+  if (!rows.length) {
+    document.getElementById('tableWrap').innerHTML = '<div class="loading">No records found</div>';
+    return;
+  }
+  const cols = allCols.length ? allCols : Object.keys(rows[0]);
+  let html = `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(r => {
+    html += '<tr>' + cols.map(c => {
+      const v = r[c];
+      if (v === null || v === undefined) return '<td>—</td>';
+      if (isAmtCol(c) && typeof v === 'number') return `<td class="amt">${fmtAmt(v)}</td>`;
+      return `<td>${v}</td>`;
+    }).join('') + '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('tableWrap').innerHTML = html;
+}
+
+function filterTable(q) {
+  if (!q) { renderTable(allRows); return; }
+  const lq = q.toLowerCase();
+  renderTable(allRows.filter(r => Object.values(r).some(v => v && String(v).toLowerCase().includes(lq))));
+}
+</script>
+</body>
+</html>
